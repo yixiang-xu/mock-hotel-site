@@ -2891,7 +2891,7 @@
             <div>
               <div class="price price--words">$${h.priceNightly}</div>
               <div class="per">per night, including taxes and fees</div>
-              <div class="stay-total">$${h.priceNightly * 3} total for 3 nights</div>
+              <div class="stay-total">$${h.priceNightly * (activeScenario ? activeScenario.nights : 3)} total for ${activeScenario ? activeScenario.nights : 3} nights</div>
             </div>
             <div class="cta">
               <button class="btn" type="button" data-open="${h.id}" ${popupUsedMs(h.id) >= POPUP_TIME_LIMIT_MS ? "disabled" : ""}>${popupUsedMs(h.id) >= POPUP_TIME_LIMIT_MS ? "Viewing time used" : state.showReviews ? "Read reviews" : (isCompletedNoReviewView ? "View again" : "View details")}</button>
@@ -3407,10 +3407,13 @@
     });
   }
 
+  let activeScenario = null;
   async function init() {
     if (window.HotelSurveyStorage) {
       try {
         const result = await window.HotelSurveyStorage.load();
+        if (window.HOTEL_SHOPPER_PROFILE) window.HOTEL_SHOPPER_PROFILE.setSurvey(result.survey);
+        if (window.HotelScenarioProfiles) activeScenario=window.HotelScenarioProfiles.resolve(result.survey);
         restoreServerProgress(result.browsing);
       } catch (error) {
         const target = new URL("./", location.href);
@@ -3422,6 +3425,11 @@
     document.querySelectorAll("[data-viewing-requirement]").forEach(element => {
       element.textContent = `View each hotel for at least ${POPUP_MINIMUM_SECONDS} seconds before closing its popup. Each hotel has a 45-second total viewing limit; reopening resumes the remaining time.`;
     });
+    if(!activeScenario && window.HotelScenarioProfiles)activeScenario=window.HotelScenarioProfiles.resolve();
+    const stay=document.querySelector('[data-scenario-stay]');
+    if(stay && activeScenario)stay.textContent=activeScenario.nights+'-night stay';
+    const occupancy=document.querySelector('[data-scenario-occupancy]');
+    if(occupancy && activeScenario)occupancy.textContent='1 room, '+activeScenario.adults+' adult'+(activeScenario.adults===1?'':'s')+(activeScenario.children?', '+activeScenario.children+' children':'');
     renderResults();
     wireGlobalHandlers();
 

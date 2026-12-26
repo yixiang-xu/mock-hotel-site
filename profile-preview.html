@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scenario and recall profile preview</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="./assets/css/site.css?v=20260922-2">
+</head>
+<body data-survey-page="true">
+<main class="survey-shell"><section class="survey-card"><form id="previewForm" class="survey-form">
+  <h1 class="survey-title">Scenario and recall profile preview</h1>
+  <p class="survey-copy">Researcher preview. No participant responses are saved. All six scenarios currently use the solo pilot preference scores.</p>
+  <div class="survey-field"><label for="scenario">Trip scenario</label><select id="scenario" name="scenario_id"></select></div>
+  <div class="survey-field"><label for="condition">Profile condition</label><select id="condition" name="recall_condition"><option value="recall">Recall: matched attributes</option><option value="non_recall">Non-recall: constant profile</option></select></div>
+  <div class="survey-field"><label for="attributes">Hotel attributes listed in Q30</label><textarea id="attributes" rows="3" name="attributes">gym, breakfast, parking</textarea></div>
+  <div class="survey-actions"><button class="btn" type="submit">Update preview</button><button class="btn2" type="button" id="popup">Open actual profile popup</button></div>
+  <div id="profilePreview" aria-live="polite"></div>
+</form></section></main>
+<script src="./assets/js/scenario-profiles.js?v=scenarios1"></script>
+<script src="./assets/js/recall-mapping.js?v=recall1"></script>
+<script src="./assets/js/shopper-profile.js?v=scenarios1"></script>
+<script>
+(function(){
+ const params=new URLSearchParams(location.search),bank=window.HotelScenarioProfiles;
+ const scenario=document.getElementById('scenario'),condition=document.getElementById('condition'),attributes=document.getElementById('attributes');
+ bank.profiles.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.title;scenario.appendChild(o);});
+ scenario.value=bank.profiles.some(p=>p.id===params.get('scenario_id'))?params.get('scenario_id'):'solo_city_exploration';
+ condition.value=params.get('recall_condition')==='non_recall'?'non_recall':'recall';
+ if(params.has('attributes'))attributes.value=params.get('attributes');
+ function render(){
+   const profile=bank.snapshot(scenario.value),a=window.HotelRecallMapping.assignment(attributes.value,condition.value);
+   window.HOTEL_SHOPPER_PROFILE.setSurvey({answers:{scenario_assignment:profile,recall_assignment:a}});
+   const target=document.getElementById('profilePreview');target.replaceChildren();
+   function text(tag,content,cls){const n=document.createElement(tag);n.textContent=content;if(cls)n.className=cls;target.appendChild(n);return n;}
+   text('h2',profile.title,'survey-title');text('p',profile.description,'survey-copy');
+   text('p',profile.profile_is_placeholder?'Profile status: placeholder copied from the solo pilot.':'Profile status: original solo pilot scores.','survey-copy');
+   text('p','14-category matches: '+(a.matched_categories.join(', ')||'none'),'survey-copy');
+   text('p','Supported website matches: '+(a.matched_attribute_ids.join(', ')||'none'),'survey-copy');
+   if(a.fallback_used)text('p','Fallback used: no supported attributes; showing the constant profile.','survey-copy');
+   text('p','Importance: 1 = least important, 2 = moderately important, 3 = most important.','survey-copy');
+   const table=text('div','','preference-table');table.setAttribute('role','table');table.setAttribute('aria-label','Attribute preference profile');
+   window.HOTEL_SHOPPER_PROFILE.filterRows(bank.rows(profile)).forEach(row=>{
+     const tr=document.createElement('div');tr.className='preference-row'+(row[2]?' is-top':'');tr.setAttribute('role','row');
+     row.slice(0,2).forEach(value=>{const cell=document.createElement('div');cell.setAttribute('role','cell');const n=document.createElement(row[2]?'strong':'span');n.textContent=value;cell.appendChild(n);tr.appendChild(cell);});table.appendChild(tr);
+   });
+   const query=new URLSearchParams({scenario_id:scenario.value,recall_condition:condition.value,attributes:attributes.value});
+   history.replaceState(null,'',location.pathname+'?'+query.toString());
+ }
+ document.getElementById('previewForm').addEventListener('submit',e=>{e.preventDefault();render();});
+ document.getElementById('popup').addEventListener('click',()=>window.HOTEL_SHOPPER_PROFILE.open(document.getElementById('popup')));
+ scenario.addEventListener('change',render);condition.addEventListener('change',render);render();
+})();
+</script>
+</body></html>

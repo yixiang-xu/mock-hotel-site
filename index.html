@@ -19,13 +19,16 @@
       </section>
     </main>
 
+    <script src="./assets/js/scenario-profiles.js?v=scenarios1"></script>
+    <script src="./assets/js/qualtrics-handoff.js?v=scenarios1"></script>
+    <script src="./assets/js/recall-mapping.js?v=recall1"></script>
     <script src="./assets/js/survey-tracking.js?v=20260927-2"></script>
     <script src="./assets/js/survey-storage.js?v=20260924-1"></script>
-    <script src="./assets/js/shopper-profile.js?v=20260921-2"></script>
+    <script src="./assets/js/shopper-profile.js?v=scenarios1"></script>
     <script>
       (function () {
         const params = new URLSearchParams(location.search);
-        const participantId = params.get("participant_id") || "";
+        let participantId = params.get("participant_id") || "";
         const studyVersions = {
           full_reviews: "2",
           ai_summary: "3",
@@ -110,23 +113,7 @@
           }
         };
 
-        const scenarios = [
-          {
-            id: "solo_city_exploration",
-            title: "Trip Scenario: Solo City Exploration",
-            description: "You are booking for yourself as a solo leisure traveler. Duration: 3 nights. Budget: up to $150/night. You will be out most of the day and need a comfortable, well-located base.",
-            rows: [
-              ["Cleanliness", "2 - moderately important", false],
-              ["Service quality", "2 - moderately important", false],
-              ["Comfortable room", "2 - moderately important", false],
-              ["Wi-Fi reliability", "2 - moderately important", false],
-              ["Low Noise level (quietness)", "2 - moderately important", false],
-              ["Convenient location", "3 - most important", true],
-              ["Fitness facilities", "3 - most important", true],
-              ["High-quality breakfast", "1 - least important", false]
-            ]
-          }
-        ];
+        const scenarios = window.HotelScenarioProfiles.profiles;
 
         function hotelMatrixPages(prefix) {
           return hotels.map(hotel => (
@@ -182,6 +169,7 @@
         }
 
         function applyServerSurvey(survey) {
+          window.HOTEL_SHOPPER_PROFILE.setSurvey(survey);
           const prior = getState();
           setState({
             ...survey,
@@ -195,7 +183,7 @@
 
         function ensureRandomization() {
           const state = getState();
-          const scenario = scenarios[0];
+          const scenario = window.HotelScenarioProfiles.resolve(state);
           const serverAttributes = Array.isArray(state.assigned_attributes)
             ? state.assigned_attributes : [];
           const attributeIds = serverAttributes.length === ASSIGNED_ATTRIBUTE_COUNT
@@ -217,7 +205,8 @@
 
         function assignedScenario() {
           const assignment = ensureRandomization();
-          return scenarios.find(scenario => scenario.id === assignment.scenario_id) || scenarios[0];
+          const scenario = window.HotelScenarioProfiles.resolve(getState());
+          return { ...scenario, rows: window.HOTEL_SHOPPER_PROFILE.filterRows(window.HotelScenarioProfiles.rows(scenario)) };
         }
 
         function selectedAttributeRows(kind) {
@@ -372,8 +361,8 @@
                 <div class="hotel-order-preview" role="img" aria-label="Hotel browsing page with ${order.map(hotel => escapeHtml(hotel.name)).join(", ")}">
                   <div class="hotel-order-preview__search">
                     <span><small>Destination</small><strong>Chicago, Illinois</strong></span>
-                    <span><small>Dates</small><strong>3-night stay</strong></span>
-                    <span><small>Occupancy</small><strong>1 room, 1 adult</strong></span>
+                    <span><small>Dates</small><strong data-scenario-stay>3-night stay</strong></span>
+                    <span><small>Occupancy</small><strong data-scenario-occupancy>1 room, 1 adult</strong></span>
                     <b>Search</b>
                   </div>
                   <div class="hotel-order-preview__results">
@@ -383,7 +372,7 @@
                         <span class="hotel-order-preview__position">${position + 1}</span>
                         <span class="hotel-order-preview__photo" aria-hidden="true"></span>
                         <span class="hotel-order-preview__name"><strong>${escapeHtml(hotel.name)}</strong><small>Chicago hotel listing</small></span>
-                        <span class="hotel-order-preview__price"><strong>$${hotel.priceNightly}</strong><small>per night, taxes and fees included</small><small>$${hotel.priceNightly * 3} total for 3 nights</small></span>
+                        <span class="hotel-order-preview__price"><strong>$${hotel.priceNightly}</strong><small>per night, taxes and fees included</small><small>$${hotel.priceNightly * assignedScenario().nights} total for ${assignedScenario().nights} nights</small></span>
                         <span class="hotel-order-preview__button">View hotel</span>
                       </div>
                     `).join("")}
@@ -1046,6 +1035,9 @@
                 ? Object.fromEntries(page.pages.map(item => [item.id, state.answers[item.id]]))
                 : page.type === "browseIntro" || page.type === "scenario"
                   ? {} : { [page.id]: state.answers[page.id] };
+              if(page.type==='scenarioAttributes' && !state.answers.scenario_assignment) {
+                answers.scenario_assignment=window.HotelScenarioProfiles.snapshot(assignedScenario().id);
+              }
               result = await window.HotelSurveyStorage.save(page.id, answers, nextPage, lastPage && postReviewMode);
             }
             applyServerSurvey(result.survey);
@@ -1097,6 +1089,7 @@
           query.set("participant_id", survey.participant_id);
           query.set("study_condition", survey.condition);
           query.set("study_version", survey.survey_version);
+          query.set("scenario_id",window.HotelScenarioProfiles.resolve(survey).id);
           // Cloudflare Pages serves index.html at the canonical directory URL.
           let path = "./";
           let stage = "";
@@ -1126,6 +1119,37 @@
         async function initialize() {
           const button = document.getElementById("surveySubmit");
           const status = document.getElementById("surveySaveStatus");
+          if (window.HOTEL_QUALTRICS_HANDOFF_ERROR) {
+            status.hidden=false; status.textContent="The survey handoff could not be read. Please return to Qualtrics and reopen the hotel page."; button.disabled=true; return;
+          }
+          if (window.HOTEL_QUALTRICS_HANDOFF) {
+            button.disabled=true; status.hidden=false; status.textContent="Loading your survey...";
+            try {
+              const handoff=window.HOTEL_QUALTRICS_HANDOFF;
+              // Use the Qualtrics response key, not a potentially reused student ID,
+              // as the website's resume key. Retain the entered IDs in metadata.
+              let result=await window.HotelSurveyStorage.resume('QX_'+handoff.response_id,studyCondition,{value:handoff.student_id,source:'qualtrics',qualtrics_response_id:handoff.response_id});
+              const prior=result.survey.answers && result.survey.answers.recall_assignment;
+              if(result.survey.condition!==studyCondition || (prior && (prior.condition!==handoff.condition || prior.qualtrics_response_id!==handoff.response_id || (handoff.scenario_id && prior.scenario_id!==handoff.scenario_id))))throw new Error('This survey session already has a different experimental assignment. Contact the researcher.');
+              if(!prior) {
+                if(result.survey.current_page!=='scenario_attributes_prior')throw new Error('Cannot attach a recall assignment to an existing survey in progress.');
+                const profile=window.HotelScenarioProfiles.snapshot(handoff.scenario_id || 'solo_city_exploration');
+                const assignment={...window.HotelRecallMapping.assignment(handoff.q30,handoff.condition),scenario_id:profile.id,profile_version:profile.profile_version,profile_is_placeholder:profile.profile_is_placeholder,qualtrics_response_id:handoff.response_id,student_id:handoff.student_id,prolific_id:handoff.prolific_id,source:'qualtrics_q30'};
+                result=await window.HotelSurveyStorage.save('scenario_attributes_prior',{
+                  scenario_attributes_prior:{value:handoff.q30,source:'qualtrics_q30',submitted_at:new Date().toISOString()},
+                  recall_assignment:assignment,
+                  scenario_assignment:profile
+                },profile.id,false);
+              }
+              participantId=result.survey.participant_id;
+              applyServerSurvey(result.survey);
+              // Only the opaque website participant key remains in navigation URLs.
+              location.replace(nextStoredLocation(result.survey));
+            } catch(error) {
+              status.hidden=false;status.textContent=error.message||'Could not load your profile. Return to Qualtrics and reopen the hotel page.';
+            }
+            return;
+          }
           if (!participantId) {
             const query = cleanQuery();
             query.delete("survey_stage");

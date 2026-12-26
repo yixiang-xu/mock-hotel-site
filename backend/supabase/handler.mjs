@@ -163,8 +163,14 @@ function completeAnswers(answers, participant) {
     ...["hotelq", "postreview"].flatMap(prefix => HOTELS.map(id => `${prefix}_${id}_likelihood`))
   ];
   if (!required.every(id => answers[id] && typeof answers[id] === "object" && !Array.isArray(answers[id]))) return false;
+  // Q30 is optional in Qualtrics. Preserve an explicitly saved blank response
+  // and its default-profile processing instead of blocking final completion.
+  const explicitQualtricsResponse = answers.scenario_attributes_prior.source === "qualtrics_q30" &&
+    typeof answers.scenario_attributes_prior.value === "string" &&
+    answers.recall_assignment?.source === "qualtrics_q30" &&
+    ["recall", "non_recall"].includes(answers.recall_assignment.condition);
   if (answers.student_id.value !== participant.student_id ||
-      !String(answers.scenario_attributes_prior.value || "").trim()) return false;
+      (!String(answers.scenario_attributes_prior.value || "").trim() && !explicitQualtricsResponse)) return false;
   for (const prefix of ["hotelq", "postreview"]) {
     for (const hotelId of HOTELS) {
       const answer = answers[`${prefix}_${hotelId}_likelihood`];

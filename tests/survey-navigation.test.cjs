@@ -9,6 +9,7 @@ test("saved questionnaire pages resolve to the canonical Cloudflare root", () =>
   assert.ok(source, "survey navigation function exists");
   const context = {
     URLSearchParams,
+    window: { HotelScenarioProfiles: { resolve: () => ({id:"solo_city_exploration"}) } },
     location: { search: "?participant_id=00000000-0000-4000-8000-000000000001&survey_stage=hotel_questionnaire" },
     cleanQuery: () => new URLSearchParams("?participant_id=00000000-0000-4000-8000-000000000001&survey_stage=hotel_questionnaire"),
     isAiSummaryCondition: condition => condition.startsWith("ai_summary"),

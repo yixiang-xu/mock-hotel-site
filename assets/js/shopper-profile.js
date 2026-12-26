@@ -1,23 +1,21 @@
 (() => {
-  const SCENARIOS = [
-    {
-      id: "solo_city_exploration",
-      title: "Trip Scenario: Solo City Exploration",
-      description: "You are booking for yourself as a solo leisure traveler. Duration: 3 nights. Budget: up to $150/night. You will be out most of the day and need a comfortable, well-located base.",
-      rows: [
-        ["Cleanliness", "2 - moderately important", false],
-        ["Service quality", "2 - moderately important", false],
-        ["Comfortable room", "2 - moderately important", false],
-        ["Wi-Fi reliability", "2 - moderately important", false],
-        ["Low Noise level (quietness)", "2 - moderately important", false],
-        ["Convenient location", "3 - most important", true],
-        ["Fitness facilities", "3 - most important", true],
-        ["High-quality breakfast", "1 - least important", false]
-      ]
-    }
-  ];
+  const profiles = window.HotelScenarioProfiles;
+  let surveyState = null;
 
   let lastTrigger = null;
+  let recallAssignment = null;
+  let loaded = !new URLSearchParams(location.search).get('participant_id');
+  const rowIds = ['cleanliness','service_quality','room_comfort','wifi_reliability','noise_level','location_convenience','fitness_facilities','breakfast_quality'];
+  function setSurvey(survey) {
+    const assignment=survey && survey.answers && survey.answers.recall_assignment;
+    if(assignment && (!['recall','non_recall'].includes(assignment.condition) || !Array.isArray(assignment.shown_attribute_ids) || assignment.shown_attribute_ids.some(id=>!rowIds.includes(id))))throw new Error('Invalid saved preference profile.');
+    profiles.resolve(survey);
+    surveyState=survey;recallAssignment=assignment || null; loaded=true;
+  }
+  function filterRows(rows) {
+    if(!recallAssignment)return rows;
+    return rows.filter((row,index)=>recallAssignment.shown_attribute_ids.includes(rowIds[index]));
+  }
 
   function escapeHtml(value) {
     return String(value || "")
@@ -29,7 +27,9 @@
   }
 
   function assignedScenario() {
-    return SCENARIOS[0];
+    if(!loaded)return null;
+    const profile=profiles.resolve(surveyState);
+    return {...profile, rows:filterRows(profiles.rows(profile))};
   }
 
   function trackProfilePopupOpen() {
@@ -140,5 +140,5 @@
     closeProfile();
   }, true);
 
-  window.HOTEL_SHOPPER_PROFILE = { open: openProfile, close: closeProfile };
+  window.HOTEL_SHOPPER_PROFILE = { open: openProfile, close: closeProfile, setSurvey, filterRows };
 })();

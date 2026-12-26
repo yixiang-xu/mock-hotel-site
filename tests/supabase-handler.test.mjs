@@ -134,6 +134,24 @@ test("one student, one condition, confirmed page saves and idempotent browsing",
     for (const prefix of ["hotelq", "postreview"]) {
       for (const hotelId of hotelIds) allAnswers[`${prefix}_${hotelId}_likelihood`] = { hotel_id: hotelId, values: likelihood };
     }
+    // Optional Q30 blanks in Qualtrics are recorded explicitly, rather than
+    // preventing completion after the default profile was already shown.
+    for (const recallCondition of ["recall", "non_recall"]) {
+      const blank = await call({ action: "resume", student_id: "QX_BLANK_" + recallCondition, condition: "ai_summary" });
+      const attrs = blank.data.survey.assigned_attributes;
+      const blankAnswers = structuredClone(allAnswers);
+      blankAnswers.scenario_attributes_prior = { value: "", source: "qualtrics_q30" };
+      blankAnswers.recall_assignment = { condition: recallCondition, source: "qualtrics_q30", fallback_used: recallCondition === "recall" };
+      blankAnswers.post_review_likelihood_surprise.surprise_values = Object.fromEntries(attrs.map(id => [id, "slightly_surprised"]));
+      for (const prefix of ["hotelq", "postreview"]) for (const hotelId of hotelIds) {
+        blankAnswers[`${prefix}_${hotelId}_likelihood`].values = Object.fromEntries(attrs.map(id => [likelihoodFields[id], "somewhat_likely"]));
+      }
+      const result = await call({ action: "save", participant_id: blank.data.survey.participant_id, save_id: crypto.randomUUID(),
+        page_id: "post_review_ai_use_frequency", next_page: "complete", complete: true, answers: blankAnswers });
+      assert.equal(result.response.status, 200);
+      assert.equal(result.data.survey.completion_status, "complete");
+      assert.equal(result.data.survey.answers.scenario_attributes_prior.value, "");
+    }
     const complete = await call({ action: "save", participant_id: participantId, save_id: crypto.randomUUID(),
       page_id: "post_review_ai_use_frequency", next_page: "complete", complete: true,
       answers: allAnswers });
