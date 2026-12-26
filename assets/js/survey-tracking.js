@@ -10,7 +10,7 @@
 
   var events = [];
   var modalBindings = null;
-  var streamUrl = "./api/survey";
+  var streamUrl = new URLSearchParams(location.search).get("storage_mode") === "session" ? "" : "./api/survey";
   var streamQueue = [];
   var streamTimer = null;
   var streamFlushInFlight = false;

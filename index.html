@@ -22,8 +22,9 @@
     <script src="./assets/js/scenario-profiles.js?v=scenarios1"></script>
     <script src="./assets/js/qualtrics-handoff.js?v=scenarios1"></script>
     <script src="./assets/js/recall-mapping.js?v=recall1"></script>
-    <script src="./assets/js/survey-tracking.js?v=20260927-2"></script>
-    <script src="./assets/js/survey-storage.js?v=20260924-1"></script>
+    <script src="./assets/js/session-survey-storage.js?v=session1"></script>
+    <script src="./assets/js/survey-tracking.js?v=session1"></script>
+    <script src="./assets/js/survey-storage.js?v=session1"></script>
     <script src="./assets/js/shopper-profile.js?v=scenarios1"></script>
     <script>
       (function () {
@@ -943,7 +944,7 @@
           document.getElementById("surveyQuestion").innerHTML = `
             <div class="survey-complete">
               <h1 class="survey-title">Website task complete</h1>
-              <p id="surveyStorageStatus" class="survey-copy" role="status">Your responses have been saved successfully.</p>
+              <p id="surveyStorageStatus" class="survey-copy" role="status">${window.HotelSurveyStorage.mode === "session" ? "You have completed the website task. Please return to Qualtrics." : "Your responses have been saved successfully."}</p>
               <div class="survey-debrief" role="note">
                 <h2>Debriefing</h2>
                 <p>The product attributes and reviews shown in this study were hypothetical materials created for research purposes. They should not be interpreted as factual information about the hotels.</p>

@@ -136,3 +136,23 @@ After deployment:
    per test participant.
 5. Retry a save and a browsing Continue action to confirm counts remain
    idempotent.
+
+
+## Full flow without server recording
+
+The entire normal participant flow can run without Supabase by opening the survey
+with `storage_mode=session`. The session adapter is opt-in; the existing server-backed
+mode remains the default for URLs without this setting.
+
+The full-flow QSF carries that setting automatically. Profile mapping, both hotel
+browsing stages, AI/no-AI review delivery, outcome questionnaires, and completion
+are unchanged. State is retained temporarily in this browser tab so navigation and
+refreshes work. No survey API calls or behavioral uploads are made in this mode,
+and no website research dataset is saved to a server. Qualtrics recording is separate.
+
+The completion screen says the task is complete rather than claiming server saving
+succeeded. There is no demo page or alternate participant interface. Browser storage
+must be available; a lost/cleared tab session requires reopening the Qualtrics link.
+
+Regression tests exercise the full route, both review arms, recall and constant
+profiles, fallback, all six scenarios, refresh, viewing gates, and zero API requests.

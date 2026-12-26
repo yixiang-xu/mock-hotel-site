@@ -1,6 +1,10 @@
 (function () {
   "use strict";
 
+  if (window.HotelSessionSurveyStorage) {
+    window.HotelSurveyStorage = window.HotelSessionSurveyStorage;
+    return;
+  }
   const endpoint = "./api/survey";
   const pageStartedAt = Date.now();
   const pendingIds = new Map();
